@@ -515,6 +515,71 @@
             margin-top: 2px;
         }
 
+        /* Configuration Panel */
+        .config-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 16px;
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .config-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .config-label {
+            font-family: 'Cinzel', serif;
+            font-size: 0.78rem;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .config-input {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--cream);
+            padding: 8px 12px;
+            font-family: 'Crimson Pro', serif;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+
+        .config-input:focus {
+            outline: none;
+            border-color: var(--amber);
+        }
+
+        .config-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .cap-info {
+            font-size: 0.82rem;
+            color: var(--amber-lt);
+            font-style: italic;
+            margin-top: 2px;
+        }
+
+        /* Configuration Input date colour-scheme for dark mode compatibility */
+        .config-input[type="date"] {
+            color-scheme: dark;
+        }
+
+        .config-input[readonly] {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
         /* Accessibility */
         :focus-visible {
             outline: 2px solid var(--amber);
@@ -555,6 +620,24 @@
             <span class="fname" id="fileName">group-chat.txt</span>
         </div>
         <button id="clearFile" title="Clear file">✕</button>
+    </div>
+
+    <div class="config-panel">
+        <div class="config-row">
+            <div class="config-group">
+                <label class="config-label" for="fromDate">From date</label>
+                <input type="date" id="fromDate" class="config-input">
+            </div>
+            <div class="config-group">
+                <label class="config-label" for="toDate">To date</label>
+                <input type="date" id="toDate" class="config-input">
+            </div>
+        </div>
+        <div class="config-group">
+            <label class="config-label" for="daysInput">Days in report <em style="font-style:normal;opacity:0.6">(auto)</em></label>
+            <input type="number" id="daysInput" class="config-input" min="1" max="31" value="1" readonly>
+            <div class="cap-info" id="capInfo">Flagging entries above: 50,000 (1 day × 50,000)</div>
+        </div>
     </div>
 
     <button id="calcBtn" disabled>Calculate Japa Total</button>
@@ -667,9 +750,14 @@
         const autoCorrectedStatsRow = document.getElementById('autoCorrectedStatsRow');
         const autoCorrectedAccordion = document.getElementById('autoCorrectedAccordion');
 
+        const daysInput = document.getElementById('daysInput');
+        const capInfo = document.getElementById('capInfo');
+        const fromDateInput = document.getElementById('fromDate');
+        const toDateInput = document.getElementById('toDate');
+
         let selectedFile = null;
 
-        // UI Helpers
+        // ─── UI Helpers (must be defined before any initialization calls) ───────
         function formatNum(n) {
             return n.toLocaleString('en-IN');
         }
@@ -698,6 +786,47 @@
             const acc = document.getElementById(id);
             acc.classList.toggle('open');
         }
+
+        // ─── Date & Cap Initialization ─────────────────────────────────────────
+        function getLocalTodayYmd() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // Compute day-count difference between two YYYY-MM-DD strings
+        function computeDaysBetween(fromYmd, toYmd) {
+            if (!fromYmd || !toYmd) return 1;
+            const from = new Date(fromYmd);
+            const to = new Date(toYmd);
+            if (isNaN(from) || isNaN(to) || to < from) return 1;
+            return Math.round((to - from) / 86400000) + 1; // inclusive
+        }
+
+        // Update the days input and cap label from the current date range
+        function syncDaysFromRange() {
+            const days = computeDaysBetween(fromDateInput.value, toDateInput.value);
+            daysInput.value = days;
+            const cap = days * 50000;
+            capInfo.textContent = `Flagging entries above: ${formatNum(cap)} (${days} day${days > 1 ? 's' : ''} × 50,000)`;
+        }
+
+        const todayYmd = getLocalTodayYmd();
+        fromDateInput.value = todayYmd;
+        toDateInput.value = todayYmd;
+
+        // Make daysInput read-only (it is auto-derived from the date range)
+        daysInput.readOnly = true;
+        daysInput.style.opacity = '0.7';
+        daysInput.style.cursor = 'not-allowed';
+
+        fromDateInput.addEventListener('change', syncDaysFromRange);
+        toDateInput.addEventListener('change', syncDaysFromRange);
+        syncDaysFromRange(); // run once on page load
+
+
 
         // File Selection
         function setFile(file) {
@@ -771,6 +900,29 @@
             const dd = String(a).padStart(2, '0');
             const mm = String(b).padStart(2, '0');
             return `${dd}/${mm}/${c}`;
+        }
+
+        function ddmmyyyyToYmd(ddmmyyyy) {
+            const parts = ddmmyyyy.split('/');
+            if (parts.length !== 3) return '';
+            return `${parts[2]}-${parts[1]}-${parts[0]}`;
+        }
+
+        function subtractDay(ddmmyyyy) {
+            const ymd = ddmmyyyyToYmd(ddmmyyyy);
+            const parts = ymd.split('-');
+            if (parts.length !== 3) return ddmmyyyy;
+            const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            dt.setDate(dt.getDate() - 1);
+            const d = String(dt.getDate()).padStart(2, '0');
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const y = dt.getFullYear();
+            return `${d}/${m}/${y}`;
+        }
+
+        function maskDates(line) {
+            const datePattern = /\b\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4}\b/g;
+            return line.replace(datePattern, '');
         }
 
         // Parse a raw WhatsApp line and return { date, sender, body } or null
@@ -981,11 +1133,15 @@
 
         // ─── Main parser ──────────────────────────────────────────────────────
         function parseJapaFile(text) {
-            const today = getTodayStr();
+            const daysInReport = parseInt(daysInput.value, 10) || 1;
+            const fromYmd = fromDateInput.value;
+            const toYmd = toDateInput.value;
+            const dynamicCap = 50000 * daysInReport;
+
             const lines = text.split(/\r?\n/);
 
-            // Step 1: Merge continuation lines into complete messages
-            const messages = []; // { date, sender, body, rawLine }
+            // Step 1: Merge continuation lines into complete messages, storing line arrays
+            const messages = []; // { date, sender, bodyLines, rawLine }
             let currentMsg = null;
 
             for (const rawLine of lines) {
@@ -994,14 +1150,16 @@
 
                 const parsed = parseLine(trimmed);
                 if (parsed) {
-                    // New timestamped line - save previous message and start new one
                     if (currentMsg) messages.push(currentMsg);
-                    currentMsg = { date: parsed.date, sender: parsed.sender || '', body: parsed.body || '', rawLine: trimmed };
+                    currentMsg = { 
+                        date: parsed.date, 
+                        sender: parsed.sender || '', 
+                        bodyLines: [parsed.body || ''], 
+                        rawLine: trimmed 
+                    };
                 } else if (currentMsg) {
-                    // Continuation line - append to current message body with space separator
-                    currentMsg.body += ' ' + trimmed;
+                    currentMsg.bodyLines.push(trimmed);
                 }
-                // Lines before any timestamp are ignored
             }
             if (currentMsg) messages.push(currentMsg);
 
@@ -1012,11 +1170,50 @@
             const needsReview = [];
 
             for (const msg of messages) {
+                // Date filter: Check if msg.date is in range
+                const msgYmd = ddmmyyyyToYmd(msg.date);
+                if (msgYmd < fromYmd || msgYmd > toYmd) {
+                    // Silently skip out-of-range timestamp messages
+                    continue;
+                }
+
+                // Process lines within the message, applying line-level date classification
+                const filteredLines = [];
+                let currentLineDate = msg.date;
+
+                for (const line of msg.bodyLines) {
+                    // Check for explicit date pattern in the line
+                    const dateMatch = line.match(/\b\d{1,2}[\/\.\-]\d{1,2}[\/\.\-]\d{2,4}\b/);
+                    if (dateMatch) {
+                        const norm = normDate(dateMatch[0]);
+                        if (norm) {
+                            currentLineDate = norm;
+                        }
+                    } else if (/yesterday/i.test(line)) {
+                        currentLineDate = subtractDay(msg.date);
+                    } else if (/today/i.test(line)) {
+                        currentLineDate = msg.date;
+                    }
+
+                    // Check if currentLineDate is in range
+                    const lineYmd = ddmmyyyyToYmd(currentLineDate);
+                    if (lineYmd >= fromYmd && lineYmd <= toYmd) {
+                        // Keep line and mask date patterns
+                        filteredLines.push(maskDates(line));
+                    }
+                }
+
+                if (filteredLines.length === 0) {
+                    continue; // Skip message if all lines are excluded
+                }
+
+                const mergedBody = filteredLines.join(' ').trim();
+
                 // Skip system messages
-                if (isSystemMsg(msg.body)) continue;
+                if (isSystemMsg(mergedBody)) continue;
 
                 // Extract numeric count from the complete merged body
-                const extracted = extractCount(msg.body, msg.sender);
+                const extracted = extractCount(mergedBody, msg.sender);
 
                 if (extracted.value === null || isNaN(extracted.value)) {
                     ignored.push({ src: msg.rawLine.slice(0, 120), reason: 'no number found' });
@@ -1035,7 +1232,7 @@
 
                 // Math verification for equals format
                 if (extracted.hasEquals && extracted.stated !== undefined) {
-                    const verification = verifyMath(msg.body, extracted.stated, msg.sender);
+                    const verification = verifyMath(mergedBody, extracted.stated, msg.sender);
                     if (verification && verification.correction) {
                         autoCorrected.push(verification.correction);
                         val = verification.used;
@@ -1051,8 +1248,8 @@
                     }
                 }
 
-                // Counts > 50,000 go to needs review
-                if (val > 50000) {
+                // Counts > dynamicCap go to needs review
+                if (val > dynamicCap) {
                     needsReview.push({ src: msg.rawLine.slice(0, 120), value: val });
                     continue;
                 }
@@ -1064,7 +1261,7 @@
                 }
                 const rec = senderMap.get(key);
 
-                const lbody = msg.body.toLowerCase();
+                const lbody = mergedBody.toLowerCase();
                 const isCorrection = /correction|sorry|mistake|typo|wrong/i.test(lbody);
 
                 if (isCorrection) {
@@ -1086,15 +1283,24 @@
             const total = entries.reduce((s, e) => s + e.value, 0);
             const participants = senderMap.size;
 
-            return { date: today, total, participants, entries, ignored, needsReview, autoCorrected };
+            return { fromDate: fromYmd, toDate: toYmd, total, participants, entries, ignored, needsReview, autoCorrected };
         }
 
         // ─── Rendering ────────────────────────────────────────────────────────
-        function renderResults(data) {
-            const [dd, mm, yyyy] = data.date.split('/');
+        function formatDateNice(ymd) {
+            const parts = ymd.split('-');
+            if (parts.length !== 3) return ymd;
+            const [yyyy, mm, dd] = parts;
             const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const niceDateStr = `${parseInt(dd)} ${monthNames[parseInt(mm) - 1]} ${yyyy}`;
-            countDate.textContent = niceDateStr;
+            return `${parseInt(dd, 10)} ${monthNames[parseInt(mm, 10) - 1]} ${yyyy}`;
+        }
+
+        function renderResults(data) {
+            if (data.fromDate === data.toDate) {
+                countDate.textContent = formatDateNice(data.fromDate);
+            } else {
+                countDate.textContent = `${formatDateNice(data.fromDate)} to ${formatDateNice(data.toDate)}`;
+            }
 
             totalCount.textContent = formatNum(data.total);
             const rounds = Math.floor(data.total / 108);
@@ -1176,7 +1382,10 @@
                     const text = e.target.result;
                     const data = parseJapaFile(text);
                     if (data.entries.length === 0 && data.ignored.length === 0 && (!data.needsReview || data.needsReview.length === 0) && (!data.autoCorrected || data.autoCorrected.length === 0)) {
-                        showError(`No messages found for today (${data.date}). Make sure you exported today's chat.`);
+                        const dateRangeStr = (data.fromDate === data.toDate) 
+                            ? formatDateNice(data.fromDate) 
+                            : `${formatDateNice(data.fromDate)} to ${formatDateNice(data.toDate)}`;
+                        showError(`No messages found for the range ${dateRangeStr}. Make sure you exported the correct chat.`);
                         return;
                     }
                     hideError();
