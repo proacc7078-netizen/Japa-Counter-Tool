@@ -1,1 +1,9 @@
-{"disableSnapshot":true,"deploy":{"target":"static","path":"./","type":"html"}}
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "disableSnapshot": true,
+  "deploy": {
+    "target": "static",
+    "path": "./",
+    "type": "html"
+  }
+}

@@ -78,7 +78,8 @@ Every feature in the MVP exists to serve this job. If a feature does not serve t
 ### In Scope
 
 ```
-✓  Accept .txt file (tap to upload or drag and drop)
+✓  Accept .txt and .zip files (tap to upload or drag and drop)
+✓  Automatically extract .txt chat from WhatsApp .zip exports
 ✓  Parse japa counts from WhatsApp message lines
 ✓  Display total count
 ✓  Display number of valid entries parsed
@@ -89,12 +90,13 @@ Every feature in the MVP exists to serve this job. If a feature does not serve t
 ✓  Mobile-first layout
 ✓  Works in any browser, no installation
 ✓  No data leaves the device
+✓  Offline ZIP extraction (no CDN dependency)
 ```
 
 ### Out of Scope
 
 ```
-✗  CSV / Excel / ZIP support
+✗  CSV / Excel support
 ✗  Login or user accounts
 ✗  Database or history storage
 ✗  Per-member breakdown
@@ -230,7 +232,12 @@ Given a .txt file is selected
 Then a file badge appears showing the filename
 And the Calculate button becomes enabled
 
-Given a non-.txt file is selected
+Given a .zip file is selected
+Then the app shows ZIP processing status (Reading archive → Extracting chat → Done)
+And the extracted .txt filename is displayed
+And the Calculate button becomes enabled after extraction
+
+Given a non-.txt/non-.zip file is selected
 Then an error message appears
 And the Calculate button remains disabled
 ```
@@ -335,6 +342,16 @@ Before shipping, test against **3 real WhatsApp exports** from actual Japa Yajna
 | T13 | File with only `42` on a line | Should be ignored (below threshold) |
 | T14 | Line: `30*108 = 3240` | Should extract `3240` (not compute `3240` again) |
 | T15 | Very long filename | File badge truncates gracefully; no overflow |
+| T16 | Upload .zip with single .txt | Total matches .txt upload of same data |
+| T17 | Upload .zip with nested .txt | Correct .txt extracted from subdirectory |
+| T18 | Upload .zip with media + .txt | .txt extracted; media ignored |
+| T19 | Upload .zip with multiple .txt | First/chat-like .txt auto-selected; name shown |
+| T20 | Upload empty .zip | Error: no .txt file found |
+| T21 | Upload corrupted .zip | Error: invalid/corrupted archive |
+| T22 | Upload password-protected .zip | Error: password-protected |
+| T23 | Upload non-.txt/.zip file | Error message; button disabled |
+| T24 | TXT vs ZIP same dataset | Identical totals, entries, ignored, auto-corrected |
+| T25 | Offline mode + .zip | Extraction works without internet |
 
 ### 10.3 Cross-browser Test Matrix
 

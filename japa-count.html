@@ -194,6 +194,82 @@
             color: var(--error);
         }
 
+        /* ZIP processing status */
+        #zipStatus {
+            background: rgba(232, 146, 42, 0.08);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-top: 10px;
+        }
+
+        #zipStepText {
+            font-family: 'Cinzel', serif;
+            font-size: 0.88rem;
+            color: var(--amber);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        #zipProgress {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 6px;
+        }
+
+        #zipProgressBar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--amber-dk), var(--amber), var(--amber-lt));
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+
+        #zipHint {
+            font-size: 0.82rem;
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        #zipExtractedInfo {
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(232, 146, 42, 0.08);
+            border: 1px solid var(--amber-dk);
+            border-radius: 8px;
+            padding: 10px 14px;
+        }
+
+        #zipExtractedInfo .icon {
+            font-size: 1.2rem;
+            margin-right: 6px;
+        }
+
+        #zipExtractedInfo #zipExtractedName {
+            font-size: 0.88rem;
+            color: var(--amber-lt);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+            min-width: 0;
+        }
+
+        #zipClearExtracted {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        #zipClearExtracted:hover {
+            color: var(--error);
+        }
+
         /* Calculate Button */
         #calcBtn {
             width: 100%;
@@ -596,7 +672,271 @@
             }
         }
     </style>
-</head>
+
+<script id="zip-reader-script">
+/*───────────────────────────── Bit reader (LSB-first, RFC 1951) ─────────────*/
+class BitReader {
+    constructor(data) { this.data = data; this.bytePos = 0; this.bitBuf = 0; this.bitCount = 0; }
+    readBits(n) {
+        while (this.bitCount < n) {
+            this.bitBuf |= this.data[this.bytePos++] << this.bitCount;
+            this.bitCount += 8;
+        }
+        const val = this.bitBuf & ((1 << n) - 1);
+        this.bitBuf >>= n; this.bitCount -= n;
+        return val;
+    }
+    alignToByte() { this.bitBuf = 0; this.bitCount = 0; }
+}
+
+/*───────────────────────────── Huffman table builder ───────────────────────*/
+function buildHuffmanTable(lengths, maxBits) {
+    const MAX_BITS = maxBits || 15;
+    const BL_COUNT = new Uint16Array(MAX_BITS + 1);
+    for (let i = 0; i < lengths.length; i++) if (lengths[i] > 0) BL_COUNT[lengths[i]]++;
+    const NEXT_CODE = new Uint16Array(MAX_BITS + 1);
+    let code = 0;
+    for (let bits = 1; bits <= MAX_BITS; bits++) { code = (code + BL_COUNT[bits - 1]) << 1; NEXT_CODE[bits] = code; }
+    const table = [];
+    for (let i = 0; i < lengths.length; i++) { const len = lengths[i]; if (len > 0) { const c = NEXT_CODE[len]++; table.push({ sym: i, code: c, len: len }); } }
+    return table;
+}
+
+function decodeSymbolFast(reader, table, maxLen) {
+    let code = 0;
+    for (let len = 1; len <= maxLen; len++) {
+        code = (code << 1) | reader.readBits(1);
+        for (let i = 0; i < table.length; i++) { if (table[i].len === len && table[i].code === code) return table[i].sym; }
+    }
+    return -1;
+}
+
+/*───────────────────────────── Inflation (RFC 1951) ───────────────────────*/
+const LENGTH_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+const LENGTH_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+
+const FIXED_LIT_LENGTHS = new Uint8Array(288);
+for (let i = 0; i < 144; i++) FIXED_LIT_LENGTHS[i] = 8;
+for (let i = 144; i < 256; i++) FIXED_LIT_LENGTHS[i] = 9;
+for (let i = 256; i < 280; i++) FIXED_LIT_LENGTHS[i] = 7;
+for (let i = 280; i < 288; i++) FIXED_LIT_LENGTHS[i] = 8;
+const FIXED_DIST_LENGTHS = new Uint8Array(30);
+for (let i = 0; i < 30; i++) FIXED_DIST_LENGTHS[i] = 5;
+const FIXED_LIT_TABLE = buildHuffmanTable(FIXED_LIT_LENGTHS, 9);
+const FIXED_DIST_TABLE = buildHuffmanTable(FIXED_DIST_LENGTHS, 5);
+
+function inflate(raw, expectedSize) {
+    const reader = new BitReader(raw);
+    const out = [];
+    let final = false;
+    while (!final) {
+        final = reader.readBits(1) === 1;
+        const type = reader.readBits(2);
+        if (type === 0) {
+            reader.alignToByte();
+            const len = reader.data[reader.bytePos++] | (reader.data[reader.bytePos++] << 8);
+            const nlen = reader.data[reader.bytePos++] | (reader.data[reader.bytePos++] << 8);
+            if ((len & 0xFFFF) !== (~nlen & 0xFFFF)) throw new Error('Invalid stored block length');
+            for (let i = 0; i < len; i++) out.push(reader.data[reader.bytePos++]);
+        } else if (type === 1) {
+            if (!inflateBlock(reader, out, FIXED_LIT_TABLE, FIXED_DIST_TABLE, 9, 5)) return null;
+        } else if (type === 2) {
+            const hlit = reader.readBits(5) + 257;
+            const hdist = reader.readBits(5) + 1;
+            const hclen = reader.readBits(4) + 4;
+            const order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+            const clenLengths = new Uint8Array(19);
+            for (let i = 0; i < hclen; i++) clenLengths[order[i]] = reader.readBits(3);
+            const clenTable = buildHuffmanTable(clenLengths, 7);
+            const litLengths = new Uint8Array(hlit + hdist);
+            let i = 0;
+            while (i < litLengths.length) {
+                const sym = decodeSymbolFast(reader, clenTable, 7);
+                if (sym < 0) throw new Error('Invalid code length symbol');
+                if (sym < 16) { litLengths[i++] = sym; }
+                else if (sym === 16) { const rep = reader.readBits(2) + 3; const prev = litLengths[i - 1]; for (let j = 0; j < rep; j++) litLengths[i++] = prev; }
+                else if (sym === 17) { const rep = reader.readBits(3) + 3; for (let j = 0; j < rep; j++) litLengths[i++] = 0; }
+                else if (sym === 18) { const rep = reader.readBits(7) + 11; for (let j = 0; j < rep; j++) litLengths[i++] = 0; }
+                else throw new Error('Invalid code length symbol: ' + sym);
+            }
+            const litTable = buildHuffmanTable(litLengths.slice(0, hlit), 15);
+            const distTable = buildHuffmanTable(litLengths.slice(hlit), 15);
+            if (!inflateBlock(reader, out, litTable, distTable, 15, 15)) return null;
+        } else {
+            throw new Error('Invalid block type: ' + type);
+        }
+    }
+    return bytesToUtf8String(new Uint8Array(out));
+}
+
+function inflateBlock(reader, out, litTable, distTable, maxLitLen, maxDistLen) {
+    while (true) {
+        const sym = decodeSymbolFast(reader, litTable, maxLitLen);
+        if (sym < 0) throw new Error('Invalid literal/length symbol');
+        if (sym === 256) return true;
+        if (sym < 256) { out.push(sym); }
+        else {
+            const lengthIndex = sym - 257;
+            const length = LENGTH_BASE[lengthIndex] + reader.readBits(LENGTH_EXTRA[lengthIndex]);
+            const distSym = decodeSymbolFast(reader, distTable, maxDistLen);
+            if (distSym < 0) throw new Error('Invalid distance symbol');
+            const distance = DIST_BASE[distSym] + reader.readBits(DIST_EXTRA[distSym]);
+            if (distance > out.length) throw new Error('Distance too far back');
+            for (let j = 0; j < length; j++) out.push(out[out.length - distance]);
+        }
+    }
+}
+
+function bytesToUtf8String(bytes) {
+    let result = ''; let i = 0;
+    while (i < bytes.length) {
+        const byte = bytes[i];
+        if (byte < 0x80) { result += String.fromCharCode(byte); i++; }
+        else if ((byte & 0xE0) === 0xC0) { result += String.fromCharCode(((byte & 0x1F) << 6) | (bytes[i + 1] & 0x3F)); i += 2; }
+        else if ((byte & 0xF0) === 0xE0) { result += String.fromCharCode(((byte & 0x0F) << 12) | ((bytes[i + 1] & 0x3F) << 6) | (bytes[i + 2] & 0x3F)); i += 3; }
+        else if ((byte & 0xF8) === 0xF0) { const cp = ((byte & 0x07) << 18) | ((bytes[i + 1] & 0x3F) << 12) | ((bytes[i + 2] & 0x3F) << 6) | (bytes[i + 3] & 0x3F); result += String.fromCodePoint ? String.fromCodePoint(cp) : '?'; i += 4; }
+        else { result += String.fromCharCode(byte); i++; }
+    }
+    return result;
+}
+
+/*───────────────────────────── ZIP parsing ─────────────────────────────────*/
+const ZIP_SIGNATURES = {
+    LOCAL_FILE_HEADER: 0x04034B50,
+    CENTRAL_DIRECTORY: 0x02014B50,
+    END_OF_CENTRAL_DIRECTORY: 0x06054B50
+};
+
+function readUint32LE(data, offset) {
+    return data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24);
+}
+function readUint16LE(data, offset) {
+    return data[offset] | (data[offset + 1] << 8);
+}
+
+class ZipEntry {
+    constructor() {
+        this.name = '';
+        this.compressedSize = 0;
+        this.uncompressedSize = 0;
+        this.offset = 0;
+        this.method = 0;
+        this.flag = 0;
+        this.isDirectory = false;
+        this.encrypted = false;
+    }
+}
+
+async function parseZip(arrayBuffer) {
+    const data = new Uint8Array(arrayBuffer);
+    const fileSize = data.length;
+
+    const EOCD_SIG = 0x06054B50;
+    let eocdOffset = -1;
+    const searchStart = Math.max(0, fileSize - 65535 - 22);
+    for (let i = fileSize - 22; i >= searchStart; i--) {
+        if (data[i] === 0x50 && data[i + 1] === 0x4B && data[i + 2] === 0x05 && data[i + 3] === 0x06) {
+            eocdOffset = i;
+            break;
+        }
+    }
+    if (eocdOffset === -1) throw new Error('Invalid ZIP archive: no end of central directory found');
+
+    const cdCount = readUint16LE(data, eocdOffset + 10);
+    const cdSize = readUint32LE(data, eocdOffset + 12);
+    const cdOffset = readUint32LE(data, eocdOffset + 16);
+
+    if (cdOffset + cdSize > fileSize) throw new Error('Invalid ZIP archive: central directory out of bounds');
+
+    const entries = [];
+    let pos = cdOffset;
+    for (let i = 0; i < cdCount; i++) {
+        const sig = readUint32LE(data, pos);
+        if (sig !== ZIP_SIGNATURES.CENTRAL_DIRECTORY) throw new Error('Invalid central directory entry');
+        const flag = readUint16LE(data, pos + 8);
+        const method = readUint16LE(data, pos + 10);
+        const compressedSize = readUint32LE(data, pos + 20);
+        const uncompressedSize = readUint32LE(data, pos + 24);
+        const nameLength = readUint16LE(data, pos + 28);
+        const extraLength = readUint16LE(data, pos + 30);
+        const commentLength = readUint16LE(data, pos + 32);
+        const localHeaderOffset = readUint32LE(data, pos + 42);
+
+        const encrypted = (flag & 0x01) !== 0;
+        const utf8Names = (flag & 0x0800) !== 0;
+
+        const nameBytes = data.subarray(pos + 46, pos + 46 + nameLength);
+        let name = '';
+        if (utf8Names) {
+            name = bytesToUtf8String(nameBytes);
+        } else {
+            for (let j = 0; j < nameBytes.length; j++) name += String.fromCharCode(nameBytes[j]);
+        }
+
+        const entry = new ZipEntry();
+        entry.name = name;
+        entry.compressedSize = compressedSize;
+        entry.uncompressedSize = uncompressedSize;
+        entry.offset = localHeaderOffset;
+        entry.method = method;
+        entry.flag = flag;
+        entry.isDirectory = name.endsWith('/') || name.endsWith('\\');
+        entry.encrypted = encrypted;
+        entries.push(entry);
+
+        pos += 46 + nameLength + extraLength + commentLength;
+    }
+
+    return { entries, data };
+}
+
+async function extractEntryData(zip, entry) {
+    const data = zip.data;
+    const offset = entry.offset;
+
+    const sig = readUint32LE(data, offset);
+    if (sig !== ZIP_SIGNATURES.LOCAL_FILE_HEADER) throw new Error('Invalid local file header for: ' + entry.name);
+
+    const flag = readUint16LE(data, offset + 8);
+    const method = readUint16LE(data, offset + 10);
+    const nameLength = readUint16LE(data, offset + 26);
+    const extraLength = readUint16LE(data, offset + 28);
+
+    const dataOffset = offset + 30 + nameLength + extraLength;
+
+    if (entry.encrypted) throw new Error('Encrypted ZIP entries are not supported: ' + entry.name);
+    if (method === 0) {
+        return data.subarray(dataOffset, dataOffset + entry.compressedSize);
+    } else if (method === 8) {
+        const compressed = data.subarray(dataOffset, dataOffset + entry.compressedSize);
+        try {
+            return inflate(compressed, entry.uncompressedSize);
+        } catch (e) {
+            throw new Error('Failed to decompress "' + entry.name + '": ' + e.message);
+        }
+    } else {
+        throw new Error('Unsupported compression method ' + method + ' for: ' + entry.name);
+    }
+}
+
+function findTxtFiles(entries) {
+    return entries.filter(e => !e.isDirectory && e.name.toLowerCase().endsWith('.txt'));
+}
+
+function isLikelyChatFile(name) {
+    const lower = name.toLowerCase();
+    const chatKeywords = ['whatsapp', 'chat', 'group', 'japa', 'conversation'];
+    for (const kw of chatKeywords) {
+        if (lower.includes(kw)) return true;
+    }
+    return false;
+}
+
+const MAX_ZIP_SIZE = 100 * 1024 * 1024;
+const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
+</script>
 
 <body>
     <header>
@@ -608,10 +948,10 @@
     <hr>
 
     <label class="upload-zone" id="dropZone">
-        <input type="file" id="fileInput" accept=".txt">
+        <input type="file" id="fileInput" accept=".txt,.zip">
         <span class="icon">📿</span>
         <span class="label-text">Upload Chat Export</span>
-        <div class="hint">Tap to choose · WhatsApp .txt file</div>
+        <div class="hint">Tap to choose · WhatsApp .txt or .zip file</div>
     </label>
 
     <div id="fileInfo">
@@ -620,6 +960,22 @@
             <span class="fname" id="fileName">group-chat.txt</span>
         </div>
         <button id="clearFile" title="Clear file">✕</button>
+    </div>
+
+    <!-- ZIP processing status (shown only during ZIP extraction) -->
+    <div id="zipStatus" style="display:none;">
+        <div class="zip-step" id="zipStepText">Reading archive…</div>
+        <div class="zip-progress" id="zipProgress">
+            <div class="zip-progress-bar" id="zipProgressBar"></div>
+        </div>
+        <div class="zip-hint" id="zipHint"></div>
+    </div>
+
+    <!-- ZIP extracted file info (shown after successful extraction) -->
+    <div id="zipExtractedInfo" style="display:none; margin-top: 10px;">
+        <span class="icon">📂</span>
+        <span id="zipExtractedName"></span>
+        <button id="zipClearExtracted" title="Clear extracted file">✕</button>
     </div>
 
     <div class="config-panel">
@@ -756,6 +1112,9 @@
         const toDateInput = document.getElementById('toDate');
 
         let selectedFile = null;
+        let extractedText = null;      // Holds text extracted from a ZIP (in memory only)
+        let extractedFileName = null;  // Name of the .txt file extracted from the ZIP
+        let isProcessingZip = false;   // Prevents duplicate calculations during extraction
 
         // ─── UI Helpers (must be defined before any initialization calls) ───────
         function formatNum(n) {
@@ -831,27 +1190,166 @@
         // File Selection
         function setFile(file) {
             if (!file) return;
-            if (!file.name.toLowerCase().endsWith('.txt')) {
-                showError('Please select a WhatsApp .txt export file.');
+            hideError();
+            results.style.display = 'none';
+            zipStatus.style.display = 'none';
+            zipExtractedInfo.style.display = 'none';
+
+            const isZip = file.name.toLowerCase().endsWith('.zip');
+            const isTxt = file.name.toLowerCase().endsWith('.txt');
+
+            if (!isTxt && !isZip) {
+                showError('Please select a WhatsApp .txt export file or a .zip archive.');
                 clearFileData();
                 return;
             }
-            hideError();
+
+            if (isZip) {
+                processZipFile(file);
+                return;
+            }
+
             selectedFile = file;
+            extractedText = null;
+            extractedFileName = null;
             fileName.textContent = trim80(file.name);
             fileInfo.style.display = 'flex';
             calcBtn.disabled = false;
-            results.style.display = 'none';
         }
 
         function clearFileData() {
             selectedFile = null;
+            extractedText = null;
+            extractedFileName = null;
+            isProcessingZip = false;
             fileInput.value = '';
             fileInfo.style.display = 'none';
+            zipStatus.style.display = 'none';
+            zipExtractedInfo.style.display = 'none';
             calcBtn.disabled = true;
             results.style.display = 'none';
             hideError();
         }
+
+        const zipStatus = document.getElementById('zipStatus');
+        const zipStepText = document.getElementById('zipStepText');
+        const zipProgressBar = document.getElementById('zipProgressBar');
+        const zipHint = document.getElementById('zipHint');
+        const zipExtractedInfo = document.getElementById('zipExtractedInfo');
+        const zipExtractedName = document.getElementById('zipExtractedName');
+        const zipClearExtracted = document.getElementById('zipClearExtracted');
+
+        function updateZipStatus(step, hint, progress) {
+            zipStepText.textContent = step;
+            if (hint) zipHint.textContent = hint;
+            if (progress !== undefined) zipProgressBar.style.width = progress + '%';
+        }
+
+        function showZipExtractedInfo(name) {
+            zipExtractedName.textContent = name;
+            zipExtractedInfo.style.display = 'flex';
+            calcBtn.disabled = false;
+        }
+
+        async function processZipFile(file) {
+            if (isProcessingZip) return;
+            isProcessingZip = true;
+            calcBtn.disabled = true;
+
+            if (file.size > MAX_ZIP_SIZE) {
+                showError('ZIP archive is too large (max 100 MB). Please extract and upload the .txt file instead.');
+                isProcessingZip = false;
+                clearFileData();
+                return;
+            }
+
+            try {
+                updateZipStatus('Reading archive…', 'Loading ZIP file into memory', 10);
+                const arrayBuffer = await file.arrayBuffer();
+
+                updateZipStatus('Parsing archive…', 'Reading central directory', 30);
+                const zip = await parseZip(arrayBuffer);
+
+                const txtFiles = findTxtFiles(zip.entries);
+
+                if (txtFiles.length === 0) {
+                    showError('No .txt file found inside the ZIP archive. Please ensure the WhatsApp chat export text file is included.');
+                    isProcessingZip = false;
+                    clearFileData();
+                    return;
+                }
+
+                const readableTxtFiles = txtFiles.filter(e => !e.encrypted);
+                if (readableTxtFiles.length === 0) {
+                    showError('All text files in the ZIP are password-protected and cannot be extracted.');
+                    isProcessingZip = false;
+                    clearFileData();
+                    return;
+                }
+
+                let selectedEntry = null;
+
+                if (readableTxtFiles.length === 1) {
+                    selectedEntry = readableTxtFiles[0];
+                } else {
+                    const likelyChat = readableTxtFiles.find(e => isLikelyChatFile(e.name));
+                    selectedEntry = likelyChat || readableTxtFiles[0];
+                }
+
+                updateZipStatus('Extracting chat…', 'Decompressing: ' + trim80(selectedEntry.name), 60);
+
+                const entryData = await extractEntryData(zip, selectedEntry);
+
+                if (entryData.length > MAX_EXTRACTED_TEXT) {
+                    showError('Extracted chat file is too large (' + Math.round(entryData.length / 1024 / 1024) + ' MB). Max 50 MB.');
+                    isProcessingZip = false;
+                    clearFileData();
+                    return;
+                }
+
+                const text = typeof entryData === 'string' ? entryData : new TextDecoder().decode(entryData);
+
+                extractedText = text;
+                extractedFileName = selectedEntry.name;
+                selectedFile = null;
+
+                fileName.textContent = trim80(file.name) + ' (ZIP)';
+                fileInfo.style.display = 'flex';
+
+                updateZipStatus('Chat extracted successfully', 'Ready to calculate: ' + trim80(selectedEntry.name), 100);
+
+                setTimeout(() => {
+                    zipStatus.style.display = 'none';
+                }, 1500);
+
+                showZipExtractedInfo(selectedEntry.name);
+
+            } catch (err) {
+                let msg = err.message || 'Unknown error';
+                if (msg.includes('end of central directory')) {
+                    msg = 'Invalid or corrupted ZIP archive. Please re-export from WhatsApp and try again.';
+                } else if (msg.includes('Encrypted')) {
+                    msg = 'This ZIP archive is password-protected and cannot be processed.';
+                } else if (msg.includes('Unsupported compression')) {
+                    msg = 'This ZIP uses a compression method that is not supported. Please extract the .txt file manually.';
+                }
+                showError(msg);
+                isProcessingZip = false;
+                clearFileData();
+                return;
+            }
+
+            isProcessingZip = false;
+        }
+
+        zipClearExtracted.addEventListener('click', () => {
+            extractedText = null;
+            extractedFileName = null;
+            zipExtractedInfo.style.display = 'none';
+            calcBtn.disabled = true;
+            results.style.display = 'none';
+            hideError();
+        });
 
         // Event Listeners
         fileInput.addEventListener('change', (e) => setFile(e.target.files[0]));
@@ -1374,8 +1872,30 @@
         }
 
         // Main Action
-        calcBtn.addEventListener('click', () => {
-            if (!selectedFile) return;
+        calcBtn.addEventListener('click', async () => {
+            if (!selectedFile && !extractedText) return;
+
+            if (extractedText) {
+                // Text was extracted from a ZIP — use it directly
+                try {
+                    const data = parseJapaFile(extractedText);
+                    if (data.entries.length === 0 && data.ignored.length === 0 && (!data.needsReview || data.needsReview.length === 0) && (!data.autoCorrected || data.autoCorrected.length === 0)) {
+                        const dateRangeStr = (data.fromDate === data.toDate) 
+                            ? formatDateNice(data.fromDate) 
+                            : `${formatDateNice(data.fromDate)} to ${formatDateNice(data.toDate)}`;
+                        showError(`No messages found for the range ${dateRangeStr}. Make sure you exported the correct chat.`);
+                        return;
+                    }
+                    hideError();
+                    renderResults(data);
+                } catch (err) {
+                    showError('Parse error: ' + err.message);
+                    console.error(err);
+                }
+                return;
+            }
+
+            // Regular .txt file upload
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {

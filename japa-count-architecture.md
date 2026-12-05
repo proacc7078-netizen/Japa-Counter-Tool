@@ -103,11 +103,21 @@ Vanilla JS is the correct choice at this scope.
 │   └── .subtitle            — "Japa Yajna · Daily Total"
 │
 ├── #dropZone                — Upload zone (tap + drag-and-drop)
-│   └── input[type=file]     — Hidden; overlaid on the zone
+│   └── input[type=file]     — Hidden; overlaid on the zone; accepts .txt and .zip
 │
 ├── #fileInfo                — File badge (hidden until file selected)
-│   ├── .fname               — Filename display
+│   ├── .fname               — Filename display (+ "(ZIP)" suffix for archives)
 │   └── #clearFile           — Clear/remove button (✕)
+│
+├── #zipStatus               — ZIP processing status (Reading archive → Extracting chat → Done)
+│   ├── .zip-step            — Current step label
+│   ├── .zip-progress        — Progress bar
+│   └── .zip-hint            — Detail hint
+│
+├── #zipExtractedInfo        — Extracted file info (shown after successful ZIP extraction)
+│   ├── 📂 icon
+│   ├── #zipExtractedName    — Name of extracted .txt file
+│   └── #zipClearExtracted   — Clear extracted file button (✕)
 │
 ├── #calcBtn                 — "Calculate Japa Total" button
 │
@@ -189,6 +199,47 @@ Admin device filesystem
     Admin sees result
     on screen
 ```
+
+### 5.3 .zip Upload Flow
+
+```
+Admin device filesystem
+        │
+        │  .zip file selected via file picker or drag-drop
+        ▼
+┌─────────────────────────┐
+│  FileReader API         │  readAsArrayBuffer(file)
+│  (array buffer)         │
+└──────────┬──────────────┘
+           │  ArrayBuffer
+           ▼
+┌─────────────────────────┐
+│  parseZip(buffer)       │  Self-contained ZIP reader
+│                         │  (DEFLATE inflate, no CDN)
+│   1. Find EOCD record   │
+│   2. Parse central dir  │
+│   3. Filter .txt files  │
+│   4. Auto-select best   │
+│   5. Extract entry data │
+└──────────┬──────────────┘
+           │  UTF-8 text string (in memory only)
+           ▼
+┌────────────────────────┐
+│   parseJapaFile(text)  │  Same parser as .txt flow
+│                        │  (identical calculation rules)
+└────────┬───────────────┘
+         │  { total, entries[], ignored[] }
+         ▼
+┌─────────────────────┐
+│  renderResults()    │  DOM injection only — no storage
+└────────┬────────────┘
+         │
+         ▼
+     Admin sees result
+     on screen
+```
+
+Both .txt and .zip flows converge on the **same** `parseJapaFile()` function. The only difference is the source of the text data.
 
 At no step is any data written to disk, sent over a network, or stored in browser storage APIs.
 

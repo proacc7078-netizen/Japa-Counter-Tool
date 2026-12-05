@@ -95,12 +95,14 @@ Admin accidentally selects a non-`.txt` file. The app shows a clear error messag
 
 | ID | Requirement |
 |---|---|
-| FR-01 | Accept `.txt` files only |
-| FR-02 | Reject non-`.txt` files with a clear error message |
+| FR-01 | Accept `.txt` and `.zip` files |
+| FR-02 | Reject non-`.txt`/non-`.zip` files with a clear error message |
 | FR-03 | Read file contents entirely in-browser using the FileReader API |
 | FR-04 | No file or content is uploaded to any server |
 | FR-05 | Support drag-and-drop in addition to tap-to-upload |
 | FR-06 | Allow the user to clear the selected file and choose a different one |
+| FR-07 | Automatically extract `.txt` chat files from WhatsApp `.zip` exports |
+| FR-08 | Handle ZIP archives with nested directories, multiple text files, media files, and empty/corrupted archives gracefully |
 
 ### 5.2 Parsing
 
@@ -205,7 +207,11 @@ Admin accidentally selects a non-`.txt` file. The app shows a clear error messag
 
 ### 8.1 Input Pre-processing
 
-For each line in the file:
+**For `.txt` uploads:** File contents are read via FileReader API.
+
+**For `.zip` uploads:** The archive is extracted in-browser using a self-contained ZIP reader (DEFLATE inflate, no external dependencies). The `.txt` chat file is identified automatically (single file, or chat-like name among multiples). Extracted text is held in memory only — never written to disk.
+
+**For both:** Once text is available, the following pre-processing applies to each line:
 
 1. Trim leading/trailing whitespace
 2. Skip blank lines
