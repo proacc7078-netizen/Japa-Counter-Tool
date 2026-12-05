@@ -904,17 +904,48 @@ async function extractEntryData(zip, entry) {
     const nameLength = readUint16LE(data, offset + 26);
     const extraLength = readUint16LE(data, offset + 28);
 
-    const dataOffset = offset + 30 + nameLength + extraLength;
+    // Check if data descriptor is present (flag bit 3)
+    const useDataDescriptor = (flag & 0x08) !== 0;
+
+    // Calculate offset to compressed data
+    // Local header: 14 bytes fixed + nameLength + extraLength
+    // After that comes compressed data, then optionally data descriptor
+    const baseDataOffset = offset + 30 + nameLength + extraLength;
 
     if (entry.encrypted) throw new Error('Encrypted ZIP entries are not supported: ' + entry.name);
     if (method === 0) {
-        return data.subarray(dataOffset, dataOffset + entry.compressedSize);
+        // Stored (uncompressed)
+        if (useDataDescriptor) {
+            // Data descriptor follows compressed data: crc-32 (4) + compressed size (4) + uncompressed size (4)
+            const ddOffset = baseDataOffset + entry.compressedSize;
+            // Read compressed size from data descriptor (may differ from local header)
+            const ddCompressedSize = data[ddOffset] | (data[ddOffset + 1] << 8) | (data[ddOffset + 2] << 16) | (data[ddOffset + 3] << 24);
+            return data.subarray(baseDataOffset, ddOffset);
+        } else {
+            return data.subarray(baseDataOffset, baseDataOffset + entry.compressedSize);
+        }
     } else if (method === 8) {
-        const compressed = data.subarray(dataOffset, dataOffset + entry.compressedSize);
-        try {
-            return inflate(compressed, entry.uncompressedSize);
-        } catch (e) {
-            throw new Error('Failed to decompress "' + entry.name + '": ' + e.message);
+        // Deflate
+        if (useDataDescriptor) {
+            // Data descriptor follows compressed data: crc-32 (4) + compressed size (4) + uncompressed size (4)
+            const ddOffset = baseDataOffset + entry.compressedSize;
+            // Read actual compressed and uncompressed sizes from data descriptor
+            const ddCompressedSize = data[ddOffset] | (data[ddOffset + 1] << 8) | (data[ddOffset + 2] << 16) | (data[ddOffset + 3] << 24);
+            const ddUncompressedSize = data[ddOffset + 4] | (data[ddOffset + 5] << 8) | (data[ddOffset + 6] << 16) | (data[ddOffset + 7] << 24);
+            const compressed = data.subarray(baseDataOffset, ddOffset);
+            try {
+                return inflate(compressed, ddUncompressedSize);
+            } catch (e) {
+                // Fall back to using entry's sizes if data descriptor fails
+                return inflate(compressed, entry.uncompressedSize);
+            }
+        } else {
+            const compressed = data.subarray(baseDataOffset, baseDataOffset + entry.compressedSize);
+            try {
+                return inflate(compressed, entry.uncompressedSize);
+            } catch (e) {
+                throw new Error('Failed to decompress "' + entry.name + '": ' + e.message);
+            }
         }
     } else {
         throw new Error('Unsupported compression method ' + method + ' for: ' + entry.name);
