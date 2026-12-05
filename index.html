@@ -790,6 +790,9 @@ function inflateBlock(reader, out, litTable, distTable, maxLitLen, maxDistLen) {
 }
 
 function bytesToUtf8String(bytes) {
+    if (typeof TextDecoder !== 'undefined') {
+        return new TextDecoder('utf-8').decode(bytes);
+    }
     let result = ''; let i = 0;
     while (i < bytes.length) {
         const byte = bytes[i];
@@ -810,7 +813,7 @@ const ZIP_SIGNATURES = {
 };
 
 function readUint32LE(data, offset) {
-    return data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24);
+    return (data[offset] | (data[offset + 1] << 8) | (data[offset + 2] << 16) | (data[offset + 3] << 24)) >>> 0;
 }
 function readUint16LE(data, offset) {
     return data[offset] | (data[offset + 1] << 8);
@@ -899,22 +902,49 @@ async function extractEntryData(zip, entry) {
     const sig = readUint32LE(data, offset);
     if (sig !== ZIP_SIGNATURES.LOCAL_FILE_HEADER) throw new Error('Invalid local file header for: ' + entry.name);
 
-    const flag = readUint16LE(data, offset + 8);
-    const method = readUint16LE(data, offset + 10);
+    const flag = readUint16LE(data, offset + 6);
+    const method = readUint16LE(data, offset + 8);
     const nameLength = readUint16LE(data, offset + 26);
     const extraLength = readUint16LE(data, offset + 28);
 
-    const dataOffset = offset + 30 + nameLength + extraLength;
+    // Check if data descriptor is present (flag bit 3)
+    const useDataDescriptor = (flag & 0x08) !== 0;
+
+    // Calculate offset to compressed data
+    // Local header: 30 bytes fixed + nameLength + extraLength
+    // After that comes compressed data, then optionally data descriptor
+    const baseDataOffset = offset + 30 + nameLength + extraLength;
 
     if (entry.encrypted) throw new Error('Encrypted ZIP entries are not supported: ' + entry.name);
     if (method === 0) {
-        return data.subarray(dataOffset, dataOffset + entry.compressedSize);
+        // Stored (uncompressed)
+        return data.subarray(baseDataOffset, baseDataOffset + entry.compressedSize);
     } else if (method === 8) {
-        const compressed = data.subarray(dataOffset, dataOffset + entry.compressedSize);
-        try {
-            return inflate(compressed, entry.uncompressedSize);
-        } catch (e) {
-            throw new Error('Failed to decompress "' + entry.name + '": ' + e.message);
+        // Deflate
+        const compressed = data.subarray(baseDataOffset, baseDataOffset + entry.compressedSize);
+        if (useDataDescriptor) {
+            // Data descriptor follows compressed data (optionally prefixed with 0x08074B50)
+            const ddOffset = baseDataOffset + entry.compressedSize;
+            const hasDdSig = ddOffset + 16 <= data.length && readUint32LE(data, ddOffset) === 0x08074B50;
+            const ddUncompressedSize = ddOffset + (hasDdSig ? 16 : 12) <= data.length
+                ? readUint32LE(data, ddOffset + (hasDdSig ? 12 : 8))
+                : entry.uncompressedSize;
+            try {
+                return inflate(compressed, ddUncompressedSize);
+            } catch (e) {
+                // Fall back to central directory size if data descriptor parse fails
+                try {
+                    return inflate(compressed, entry.uncompressedSize);
+                } catch (e2) {
+                    throw new Error('Failed to decompress "' + entry.name + '": ' + e2.message);
+                }
+            }
+        } else {
+            try {
+                return inflate(compressed, entry.uncompressedSize);
+            } catch (e) {
+                throw new Error('Failed to decompress "' + entry.name + '": ' + e.message);
+            }
         }
     } else {
         throw new Error('Unsupported compression method ' + method + ' for: ' + entry.name);
@@ -922,7 +952,16 @@ async function extractEntryData(zip, entry) {
 }
 
 function findTxtFiles(entries) {
-    return entries.filter(e => !e.isDirectory && e.name.toLowerCase().endsWith('.txt'));
+    // Primary: files with .txt extension
+    const txtByExtension = entries.filter(e => !e.isDirectory && e.name.toLowerCase().endsWith('.txt'));
+    
+    // Fallback: files likely containing chat data (even without .txt extension)
+    // This handles WhatsApp ZIP files where the text file might be named differently
+    const likelyChatFiles = entries.filter(e => !e.isDirectory && isLikelyChatFile(e.name) && !e.name.toLowerCase().endsWith('.txt'));
+    
+    // Combine: prefer .txt files, then likely chat files
+    // If we have .txt files, use those; otherwise use likely chat files
+    return txtByExtension.length > 0 ? txtByExtension : (likelyChatFiles.length > 0 ? likelyChatFiles : []);
 }
 
 function isLikelyChatFile(name) {
@@ -1239,9 +1278,16 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
         const zipExtractedName = document.getElementById('zipExtractedName');
         const zipClearExtracted = document.getElementById('zipClearExtracted');
 
+        let zipStatusTimer = null;
+
         function updateZipStatus(step, hint, progress) {
+            if (zipStatusTimer) {
+                clearTimeout(zipStatusTimer);
+                zipStatusTimer = null;
+            }
+            zipStatus.style.display = 'block';
             zipStepText.textContent = step;
-            if (hint) zipHint.textContent = hint;
+            if (hint !== undefined) zipHint.textContent = hint;
             if (progress !== undefined) zipProgressBar.style.width = progress + '%';
         }
 
@@ -1255,91 +1301,119 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
             if (isProcessingZip) return;
             isProcessingZip = true;
             calcBtn.disabled = true;
-
-            if (file.size > MAX_ZIP_SIZE) {
-                showError('ZIP archive is too large (max 100 MB). Please extract and upload the .txt file instead.');
-                isProcessingZip = false;
-                clearFileData();
-                return;
-            }
+            let zipStage = 'initial';
 
             try {
+                // Show initial ZIP processing status
+                updateZipStatus('Selecting ZIP file…', 'Validating archive', 0);
+
+                // Stage 1: File size validation
+                if (file.size > MAX_ZIP_SIZE) {
+                    clearFileData();
+                    showError('ZIP archive is too large (max 100 MB). Please extract the .txt file and upload it instead.');
+                    return;
+                }
+
+                // Stage 2: Read file as ArrayBuffer
+                zipStage = 'file reading';
                 updateZipStatus('Reading archive…', 'Loading ZIP file into memory', 10);
                 const arrayBuffer = await file.arrayBuffer();
 
+                // Stage 3: Parse ZIP central directory
+                zipStage = 'ZIP parsing';
                 updateZipStatus('Parsing archive…', 'Reading central directory', 30);
                 const zip = await parseZip(arrayBuffer);
 
+                // Stage 4: Find .txt files in the ZIP
+                zipStage = 'TXT discovery';
+                updateZipStatus('Searching archive…', 'Finding chat text file', 45);
                 const txtFiles = findTxtFiles(zip.entries);
 
-                if (txtFiles.length === 0) {
-                    showError('No .txt file found inside the ZIP archive. Please ensure the WhatsApp chat export text file is included.');
-                    isProcessingZip = false;
-                    clearFileData();
-                    return;
-                }
-
+                // Stage 5: Filter readable text files
                 const readableTxtFiles = txtFiles.filter(e => !e.encrypted);
-                if (readableTxtFiles.length === 0) {
-                    showError('All text files in the ZIP are password-protected and cannot be extracted.');
-                    isProcessingZip = false;
+
+                if (txtFiles.length === 0) {
                     clearFileData();
+                    updateZipStatus('Failed during ' + zipStage, 'No .txt file found inside the ZIP archive.', 0);
+                    showError('No .txt file found inside the ZIP archive. Please ensure the WhatsApp chat export text file is included. The ZIP may have the text file named differently (e.g., _chat.txt).');
                     return;
                 }
 
+                if (readableTxtFiles.length === 0) {
+                    clearFileData();
+                    updateZipStatus('Failed during ' + zipStage, 'All text files in the ZIP are password-protected.', 0);
+                    showError('All text files in the ZIP are password-protected and cannot be extracted.');
+                    return;
+                }
+
+                // Stage 5b: Select the best text file
                 let selectedEntry = null;
 
                 if (readableTxtFiles.length === 1) {
                     selectedEntry = readableTxtFiles[0];
                 } else {
+                    // Multiple text files - find the one most likely to be the WhatsApp chat
                     const likelyChat = readableTxtFiles.find(e => isLikelyChatFile(e.name));
                     selectedEntry = likelyChat || readableTxtFiles[0];
                 }
 
+                // Stage 6: Extract the selected text file
+                zipStage = 'text extraction';
                 updateZipStatus('Extracting chat…', 'Decompressing: ' + trim80(selectedEntry.name), 60);
 
                 const entryData = await extractEntryData(zip, selectedEntry);
 
                 if (entryData.length > MAX_EXTRACTED_TEXT) {
-                    showError('Extracted chat file is too large (' + Math.round(entryData.length / 1024 / 1024) + ' MB). Max 50 MB.');
-                    isProcessingZip = false;
                     clearFileData();
+                    updateZipStatus('Failed during ' + zipStage, 'Extracted chat file exceeds 50 MB limit.', 0);
+                    showError('Extracted chat file is too large (' + Math.round(entryData.length / 1024 / 1024) + ' MB). Max 50 MB.');
                     return;
                 }
 
+                // Stage 7: Decode the extracted text
                 const text = typeof entryData === 'string' ? entryData : new TextDecoder().decode(entryData);
 
+                // Success - set up the extracted text for calculation
                 extractedText = text;
                 extractedFileName = selectedEntry.name;
                 selectedFile = null;
 
+                // Update UI
                 fileName.textContent = trim80(file.name) + ' (ZIP)';
                 fileInfo.style.display = 'flex';
 
                 updateZipStatus('Chat extracted successfully', 'Ready to calculate: ' + trim80(selectedEntry.name), 100);
 
-                setTimeout(() => {
+                // Hide ZIP status after 1.5 seconds
+                zipStatusTimer = setTimeout(() => {
                     zipStatus.style.display = 'none';
+                    zipStatusTimer = null;
                 }, 1500);
 
+                // Show the extracted file info
                 showZipExtractedInfo(selectedEntry.name);
 
             } catch (err) {
-                let msg = err.message || 'Unknown error';
+                // Provide user-friendly error messages
+                let msg = err.message || 'Unknown error during ZIP processing';
+
                 if (msg.includes('end of central directory')) {
                     msg = 'Invalid or corrupted ZIP archive. Please re-export from WhatsApp and try again.';
                 } else if (msg.includes('Encrypted')) {
-                    msg = 'This ZIP archive is password-protected and cannot be processed.';
+                    msg = 'This ZIP archive is password-protected and cannot be processed. Please extract the .txt file manually.';
                 } else if (msg.includes('Unsupported compression')) {
                     msg = 'This ZIP uses a compression method that is not supported. Please extract the .txt file manually.';
+                } else if (msg.includes('arrayBuffer')) {
+                    msg = 'Could not read the ZIP file. Please ensure it is a valid WhatsApp chat export.';
                 }
-                showError(msg);
-                isProcessingZip = false;
-                clearFileData();
-                return;
-            }
 
-            isProcessingZip = false;
+                clearFileData();
+                updateZipStatus('Error during ' + zipStage, msg, 0);
+                showError(msg);
+                return;
+            } finally {
+                isProcessingZip = false;
+            }
         }
 
         zipClearExtracted.addEventListener('click', () => {
