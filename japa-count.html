@@ -922,7 +922,16 @@ async function extractEntryData(zip, entry) {
 }
 
 function findTxtFiles(entries) {
-    return entries.filter(e => !e.isDirectory && e.name.toLowerCase().endsWith('.txt'));
+    // Primary: files with .txt extension
+    const txtByExtension = entries.filter(e => !e.isDirectory && e.name.toLowerCase().endsWith('.txt'));
+    
+    // Fallback: files likely containing chat data (even without .txt extension)
+    // This handles WhatsApp ZIP files where the text file might be named differently
+    const likelyChatFiles = entries.filter(e => !e.isDirectory && isLikelyChatFile(e.name) && !e.name.toLowerCase().endsWith('.txt'));
+    
+    // Combine: prefer .txt files, then likely chat files
+    // If we have .txt files, use those; otherwise use likely chat files
+    return txtByExtension.length > 0 ? txtByExtension : (likelyChatFiles.length > 0 ? likelyChatFiles : []);
 }
 
 function isLikelyChatFile(name) {
