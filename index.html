@@ -671,6 +671,189 @@
                 transition: none;
             }
         }
+
+        /* ─── Submission Section (Japa Count → Google Form) ─── */
+        #submissionSection {
+            margin-top: 28px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            display: none;
+        }
+        .submission-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 16px;
+        }
+        .submission-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .submission-icon {
+            font-size: 1.4rem;
+        }
+        .submission-label {
+            font-family: 'Cinzel', serif;
+            font-size: 0.88rem;
+            color: var(--amber);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .submission-fields {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .consent-group {
+            margin-bottom: 12px;
+        }
+        .consent-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: var(--cream);
+            cursor: pointer;
+            line-height: 1.4;
+        }
+        .consent-label input {
+            margin-top: 2px;
+        }
+        .consent-label input:checked {
+            accent-color: var(--amber);
+        }
+        #submitJapaBtn {
+            width: 100%;
+            margin-top: 6px;
+            padding: 12px;
+            border: none;
+            border-radius: var(--r);
+            background: linear-gradient(135deg, var(--amber-dk) 0%, var(--amber) 60%, var(--amber-lt) 100%);
+            color: #1A0E00;
+            font-family: 'Cinzel', serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 4px 24px rgba(232, 146, 42, 0.3);
+            transition: opacity 0.3s, transform 0.1s;
+        }
+        #submitJapaBtn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        #submitJapaBtn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+        #submissionStatus {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            text-align: center;
+            display: none;
+        }
+
+        /* ─── Submission Result Modal ─── */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(4px);
+            z-index: 60;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            width: 100%;
+            max-width: 420px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 20px 18px;
+            text-align: center;
+            position: relative;
+            animation: fadeUp 0.35s ease forwards;
+        }
+        .modal-header {
+            margin-bottom: 14px;
+        }
+        .modal-icon {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .modal-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+            color: var(--cream);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+        .modal-body {
+            font-size: 0.9rem;
+            color: var(--cream);
+            line-height: 1.5;
+            margin-bottom: 16px;
+            text-align: left;
+        }
+        .modal-field {
+            margin-bottom: 10px;
+        }
+        .modal-field .label {
+            color: var(--muted);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            display: block;
+            margin-bottom: 2px;
+        }
+        .modal-field .value {
+            color: var(--amber-lt);
+            font-family: 'Cinzel', serif;
+            word-break: break-word;
+        }
+        .modal-note {
+            font-size: 0.8rem;
+            color: var(--muted);
+            font-style: italic;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+        .modal-actions {
+            margin-top: 18px;
+        }
+        #modalCloseBtn {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: var(--amber);
+            color: #1A0E00;
+            font-family: 'Cinzel', serif;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .modal-state-success .modal-icon {
+            color: var(--amber-lt);
+        }
+        .modal-state-failure .modal-icon {
+            color: #E88070;
+        }
+        .modal-state-failure .modal-title {
+            color: #E88070;
+        }
     </style>
 
 <script id="zip-reader-script">
@@ -1117,6 +1300,73 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
         </div>
     </div>
 
+    <!-- ─── Submission Section: Japa Count → Google Form ─── -->
+    <section id="submissionSection">
+        <div class="submission-card">
+            <div class="submission-header">
+                <span class="submission-icon">📤</span>
+                <span class="submission-label">Submit Japa Count to Group Record</span>
+            </div>
+
+            <div class="submission-fields">
+                <div class="config-group">
+                    <label class="config-label" for="groupSelect">Group Name <span style="color:var(--muted);font-size:0.75rem">(supplied by administrator)</span></label>
+                    <select id="groupSelect" class="config-input">
+                        <option value="">-- Select group --</option>
+                        <option value="NSJY001 - NAMAH SHANKARAYA JAPA YAJNA">NSJY001 - NAMAH SHANKARAYA JAPA YAJNA</option>
+                        <option value="NSJY002 - NAMAH SHANKARAYA JAPA YAJNA">NSJY002 - NAMAH SHANKARAYA JAPA YAJNA</option>
+                        <option value="NSJY006 - Amba Bhavani Namah Shankaraya Japa Team">NSJY006 - Amba Bhavani Namah Shankaraya Japa Team</option>
+                        <option value="NSJY003 - Advaita Shankara (Namah Shankaraya)">NSJY003 - Advaita Shankara (Namah Shankaraya)</option>
+                        <option value="NSJY004 - Adi Shankara Japa Yajna Team">NSJY004 - Adi Shankara Japa Yajna Team</option>
+                    </select>
+                </div>
+                <div class="config-group">
+                    <label class="config-label" for="submissionTotal">Calculated Japa Total</label>
+                    <input type="text" id="submissionTotal" class="config-input" readonly placeholder="—">
+                </div>
+            </div>
+
+            <div class="consent-group">
+                <label class="consent-label">
+                    <input type="checkbox" id="consentCheckbox">
+                    I verify that the displayed Japa total is correct and I authorize submission to the group record.
+                </label>
+            </div>
+
+            <button id="submitJapaBtn" disabled>Submit Japa Count</button>
+            <div id="submissionStatus"></div>
+        </div>
+    </section>
+
+    <!-- Hidden iframe target for the form POST (keeps the user on the calculator page) -->
+    <iframe name="formSubmitFrame" id="formSubmitFrame" src="about:blank" style="display:none;"></iframe>
+
+    <!-- Hidden form submitted to the existing Google Form endpoint via the iframe -->
+    <form id="googleForm"
+          action="https://docs.google.com/forms/d/e/1FAIpQLSdWqvixCMvohODHcz5Ip_gTM8WdTOJw1bn0ln_y40o0Di7x1g/formResponse"
+          method="POST"
+          target="formSubmitFrame"
+          novalidate>
+        <input type="hidden" name="entry.1931759890" id="fieldName">
+        <input type="hidden" name="entry.1158796534" id="fieldPhone" value=" ">
+        <input type="hidden" name="entry.319693863" id="fieldCount">
+    </form>
+
+    <!-- Submission result modal (in-page, no navigation) -->
+    <div class="modal-backdrop" id="modalBackdrop">
+        <div class="modal-card" id="modalCard">
+            <div class="modal-header">
+                <span class="modal-icon" id="modalIcon">📤</span>
+                <div class="modal-title" id="modalTitle">Submission</div>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-note" id="modalNote" style="display:none;"></div>
+            <div class="modal-actions">
+                <button id="modalCloseBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
     <footer>
         Japa Yajna Group Admin Tool · v1.0
     </footer>
@@ -1149,6 +1399,30 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
         const capInfo = document.getElementById('capInfo');
         const fromDateInput = document.getElementById('fromDate');
         const toDateInput = document.getElementById('toDate');
+
+        // ─── Submission state ───
+        let currentJapaTotal = null;      // raw numeric total (no commas), set when results render
+        let isSubmitting = false;         // prevents repeated clicks while a submission is in flight
+        let formSubmitted = false;        // guards the iframe load event (ignore initial about:blank)
+        let submissionTimer = null;       // timeout for network-failure detection
+
+        const submissionSection = document.getElementById('submissionSection');
+        const groupSelect = document.getElementById('groupSelect');
+        const submissionTotal = document.getElementById('submissionTotal');
+        const consentCheckbox = document.getElementById('consentCheckbox');
+        const submitJapaBtn = document.getElementById('submitJapaBtn');
+        const submissionStatus = document.getElementById('submissionStatus');
+        const googleForm = document.getElementById('googleForm');
+        const submissionFrame = document.getElementById('formSubmitFrame');
+
+        // Modal elements
+        const modalBackdrop = document.getElementById('modalBackdrop');
+        const modalCard = document.getElementById('modalCard');
+        const modalIcon = document.getElementById('modalIcon');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+        const modalNote = document.getElementById('modalNote');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
 
         let selectedFile = null;
         let extractedText = null;      // Holds text extracted from a ZIP (in memory only)
@@ -1183,6 +1457,14 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
         function toggleAccordion(id) {
             const acc = document.getElementById(id);
             acc.classList.toggle('open');
+        }
+
+        // Enable the submit button only when: group chosen + consent checked + results present
+        function updateSubmitButtonState() {
+            const groupSelected = groupSelect.value !== '';
+            const consentChecked = consentCheckbox.checked;
+            const hasResults = results.style.display === 'block' && currentJapaTotal !== null;
+            submitJapaBtn.disabled = !(groupSelected && consentChecked && hasResults) || isSubmitting;
         }
 
         // ─── Date & Cap Initialization ─────────────────────────────────────────
@@ -1268,6 +1550,13 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
             calcBtn.disabled = true;
             results.style.display = 'none';
             hideError();
+            // Reset submission section when the file is cleared
+            submissionSection.style.display = 'none';
+            currentJapaTotal = null;
+            submissionTotal.textContent = '';
+            groupSelect.value = '';
+            consentCheckbox.checked = false;
+            updateSubmitButtonState();
         }
 
         const zipStatus = document.getElementById('zipStatus');
@@ -1875,6 +2164,11 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
             }
 
             totalCount.textContent = formatNum(data.total);
+            // Populate the submission section automatically from the calculated result
+            currentJapaTotal = data.total;
+            submissionTotal.textContent = formatNum(data.total);
+            submissionSection.style.display = 'block';
+            updateSubmitButtonState();
             const rounds = Math.floor(data.total / 108);
             totalSub.textContent = `≈ ${formatNum(rounds)} rounds of 108`;
 
@@ -1993,6 +2287,129 @@ const MAX_EXTRACTED_TEXT = 50 * 1024 * 1024;
                 showError('Could not read the file. Please try again.');
             };
             reader.readAsText(selectedFile, 'UTF-8');
+        });
+
+        // ─── Google Form submission via hidden iframe ───
+
+        function startSubmissionTimeout() {
+            clearSubmissionTimeout();
+            submissionTimer = setTimeout(() => {
+                if (!isSubmitting) return;
+                isSubmitting = false;
+                formSubmitted = false;
+                submitJapaBtn.disabled = false;
+                submissionStatus.style.display = 'none';
+                updateSubmitButtonState();
+                showSubmissionModal('failure', {
+                    reason: 'Submission request did not complete within the timeout period. This may indicate a network failure or that Google Forms is temporarily unreachable.',
+                    group: groupSelect.value || '',
+                    count: currentJapaTotal ?? 0,
+                    timestamp: new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                });
+            }, 15000);
+        }
+        function clearSubmissionTimeout() {
+            if (submissionTimer) {
+                clearTimeout(submissionTimer);
+                submissionTimer = null;
+            }
+        }
+
+        function showSubmissionModal(state, data) {
+            modalCard.className = 'modal-card';
+            modalCard.classList.add('modal-state-' + state);
+            if (state === 'completed') {
+                modalIcon.textContent = '📤';
+                modalTitle.textContent = 'Submission Request Completed';
+                modalBody.innerHTML =
+                    '<div class="modal-field">' +
+                    '<span class="label">Group</span>' +
+                    '<span class="value">' + esc(data.group) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-field">' +
+                    '<span class="label">Japa Count Submitted</span>' +
+                    '<span class="value">' + formatNum(data.count) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-field">' +
+                    '<span class="label">Acknowledgement</span>' +
+                    '<span class="value">Your submission request has been sent to the group record form.</span>' +
+                    '</div>';
+                modalNote.textContent = 'Note: This confirms the submission request reached Google Forms. It does not confirm the response was recorded in the linked spreadsheet. Please verify with the spreadsheet administrator.';
+                modalNote.style.display = 'block';
+            } else {
+                modalIcon.textContent = '⚠️';
+                modalTitle.textContent = 'Submission Failed';
+                modalBody.innerHTML =
+                    '<div class="modal-field">' +
+                    '<span class="label">Reason</span>' +
+                    '<span class="value">' + esc(data.reason) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-field">' +
+                    '<span class="label">Group</span>' +
+                    '<span class="value">' + esc(data.group) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-field">' +
+                    '<span class="label">Japa Count</span>' +
+                    '<span class="value">' + formatNum(data.count) + '</span>' +
+                    '</div>' +
+                    '<div class="modal-field">' +
+                    '<span class="label">Timestamp</span>' +
+                    '<span class="value">' + esc(data.timestamp) + '</span>' +
+                    '</div>';
+                modalNote.style.display = 'none';
+            }
+            modalBackdrop.style.display = 'flex';
+        }
+        function hideSubmissionModal() {
+            modalBackdrop.style.display = 'none';
+        }
+
+        function submitJapaToForm() {
+            if (isSubmitting) return;
+            if (!groupSelect.value) return;
+            if (!consentCheckbox.checked) return;
+            if (currentJapaTotal === null) return;
+
+            document.getElementById('fieldName').value = groupSelect.value;
+            document.getElementById('fieldPhone').value = ' ';
+            document.getElementById('fieldCount').value = String(currentJapaTotal);
+
+            submissionStatus.textContent = 'Submitting\u2026';
+            submissionStatus.style.display = 'block';
+
+            isSubmitting = true;
+            formSubmitted = true;
+            submitJapaBtn.disabled = true;
+            updateSubmitButtonState();
+            startSubmissionTimeout();
+
+            // POST via the hidden iframe so the user stays on the calculator page
+            googleForm.submit();
+        }
+
+        // Wire up submission controls
+        groupSelect.addEventListener('change', updateSubmitButtonState);
+        consentCheckbox.addEventListener('change', updateSubmitButtonState);
+        submitJapaBtn.addEventListener('click', submitJapaToForm);
+        modalCloseBtn.addEventListener('click', hideSubmissionModal);
+        modalBackdrop.addEventListener('click', (e) => {
+            if (e.target === modalBackdrop) hideSubmissionModal();
+        });
+
+        // Iframe load detector: fires when the Google Form response document finishes loading
+        submissionFrame.addEventListener('load', () => {
+            if (!formSubmitted) return; // ignore the initial about:blank load
+            formSubmitted = false;
+            isSubmitting = false;
+            clearSubmissionTimeout();
+            submissionStatus.style.display = 'none';
+            submitJapaBtn.disabled = false;
+            updateSubmitButtonState();
+            showSubmissionModal('completed', {
+                group: groupSelect.value || '',
+                count: currentJapaTotal ?? 0,
+                timestamp: new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            });
         });
     </script>
 </body>
