@@ -26,18 +26,19 @@ wewe<!DOCTYPE html>
             --success: #2ECC71;
 
             /* Border radius */
-            --r: 10px;
+            --r: 8px;
 
             /* Typography */
-            --font-ui: 'Poppins', sans-serif;
-            --font-display: 'Poppins', sans-serif;
+            --font-ui: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-display: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
             /* Spacing scale */
-            --space-xs: 6px;
-            --space-sm: 12px;
-            --space-md: 20px;
-            --space-lg: 28px;
-            --space-xl: 36px;
+            --space-xs: 4px;
+            --space-sm: 8px;
+            --space-md: 12px;
+            --space-lg: 16px;
+            --space-xl: 20px;
+            --space-xl2: 24px;
         }
 
         * {
@@ -115,41 +116,38 @@ wewe<!DOCTYPE html>
         .upload-zone {
             display: block;
             position: relative;
-            border: 2px dashed var(--border);
+            border: 2px solid var(--border);
             border-radius: var(--r);
-            background: rgba(255, 255, 255, 0.02);
-            padding: 40px 20px;
+            padding: 36px 20px;
             text-align: center;
-            transition: all 0.25s ease;
+            transition: all 0.2s ease;
             cursor: pointer;
             margin-bottom: var(--space-md);
         }
 
         .upload-zone.drag-over {
-            border: 2px solid var(--amber);
-            background: rgba(232, 146, 42, 0.06);
+            border-color: var(--gold);
         }
 
         .upload-zone .icon {
-            font-size: 2.6rem;
-            opacity: 0.8;
-            margin-bottom: 10px;
+            font-size: 2.8rem;
+            opacity: 0.9;
+            margin-bottom: 12px;
             display: block;
         }
 
         .upload-zone .label-text {
             font-family: var(--font-display);
-            font-size: 1.05rem;
-            color: var(--amber);
-            font-weight: 700;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--gold);
+            letter-spacing: -0.02em;
             display: block;
-            margin-bottom: 6px;
-            letter-spacing: -0.01em;
+            margin-bottom: 4px;
         }
 
         .upload-zone .hint {
-            font-size: 0.95rem;
-            font-weight: 500;
+            font-size: 0.9rem;
             color: var(--muted);
         }
 
@@ -298,39 +296,37 @@ wewe<!DOCTYPE html>
         #calcBtn {
             width: 100%;
             margin-top: var(--space-md);
-            padding: 16px 24px;
+            padding: 18px 32px;
             border: none;
             border-radius: var(--r);
-            background: linear-gradient(135deg, var(--amber-dk) 0%, var(--amber) 60%, var(--amber-lt) 100%);
+            background: var(--gold);
             color: #1A0E00;
             font-family: var(--font-display);
-            font-size: 1.05rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
+            font-size: 1.1rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
             cursor: pointer;
-            box-shadow: 0 4px 24px rgba(232, 146, 42, 0.3);
+            box-shadow: 0 4px 20px rgba(212, 168, 67, 0.3);
             position: relative;
             overflow: hidden;
-            transition: opacity 0.3s, transform 0.1s;
+            transition: all 0.2s ease;
         }
 
         #calcBtn::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, transparent 40%, rgba(255, 255, 255, 0.15) 100%);
-            pointer-events: none;
+            display: none;
+        }
+
+        #calcBtn:hover {
+            box-shadow: 0 6px 28px rgba(212, 168, 67, 0.4);
+            transform: translateY(-2px);
         }
 
         #calcBtn:active {
-            transform: scale(0.98);
+            transform: translateY(1px);
         }
 
         #calcBtn:disabled {
-            opacity: 0.45;
+            opacity: 0.5;
             cursor: not-allowed;
             box-shadow: none;
         }
@@ -423,7 +419,7 @@ wewe<!DOCTYPE html>
         .stats-row {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
-            gap: 12px;
+            gap: var(--space-md);
             margin-bottom: var(--space-md);
         }
 
@@ -436,17 +432,18 @@ wewe<!DOCTYPE html>
         .stat-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 14px 10px;
+            border-radius: var(--r);
+            padding: var(--space-md) var(--space-sm);
             text-align: center;
         }
 
         .stat-num {
             font-family: var(--font-display);
-            font-size: 1.75rem;
-            font-weight: 700;
+            font-size: 1.8rem;
+            font-weight: 600;
             display: block;
             line-height: 1.2;
+            color: var(--gold);
         }
 
         .stat-card.valid .stat-num {
@@ -463,11 +460,11 @@ wewe<!DOCTYPE html>
 
         .stat-label {
             font-family: var(--font-ui);
-            font-size: 0.78rem;
-            font-weight: 600;
+            font-size: 0.8rem;
+            font-weight: 500;
             color: var(--muted);
-            letter-spacing: 0.03em;
-            margin-top: 4px;
+            letter-spacing: 0.02em;
+            margin-top: var(--space-xs);
             display: block;
         }
 
@@ -570,7 +567,7 @@ wewe<!DOCTYPE html>
         footer {
             margin-top: var(--space-xl);
             text-align: center;
-            font-size: 0.8rem;
+            font-size: 0.85rem;
             font-weight: 500;
             color: #4A3820;
         }
@@ -692,7 +689,7 @@ wewe<!DOCTYPE html>
 
         /* Accessibility */
         :focus-visible {
-            outline: 2px solid var(--amber);
+            outline: 2px solid var(--gold);
             outline-offset: 2px;
         }
 
