@@ -1,4 +1,4 @@
-wewe<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -26,19 +26,18 @@ wewe<!DOCTYPE html>
             --success: #2ECC71;
 
             /* Border radius */
-            --r: 8px;
+            --r: 10px;
 
             /* Typography */
-            --font-ui: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            --font-display: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-ui: 'Poppins', sans-serif;
+            --font-display: 'Poppins', sans-serif;
 
             /* Spacing scale */
-            --space-xs: 4px;
-            --space-sm: 8px;
-            --space-md: 12px;
-            --space-lg: 16px;
-            --space-xl: 20px;
-            --space-xl2: 24px;
+            --space-xs: 6px;
+            --space-sm: 12px;
+            --space-md: 20px;
+            --space-lg: 28px;
+            --space-xl: 36px;
         }
 
         * {
@@ -116,38 +115,41 @@ wewe<!DOCTYPE html>
         .upload-zone {
             display: block;
             position: relative;
-            border: 2px solid var(--border);
+            border: 2px dashed var(--border);
             border-radius: var(--r);
-            padding: 36px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 40px 20px;
             text-align: center;
-            transition: all 0.2s ease;
+            transition: all 0.25s ease;
             cursor: pointer;
             margin-bottom: var(--space-md);
         }
 
         .upload-zone.drag-over {
-            border-color: var(--gold);
+            border: 2px solid var(--amber);
+            background: rgba(232, 146, 42, 0.06);
         }
 
         .upload-zone .icon {
-            font-size: 2.8rem;
-            opacity: 0.9;
-            margin-bottom: 12px;
+            font-size: 2.6rem;
+            opacity: 0.8;
+            margin-bottom: 10px;
             display: block;
         }
 
         .upload-zone .label-text {
             font-family: var(--font-display);
-            font-size: 1.1rem;
-            font-weight: 600;
-            color: var(--gold);
-            letter-spacing: -0.02em;
+            font-size: 1.05rem;
+            color: var(--amber);
+            font-weight: 700;
             display: block;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
+            letter-spacing: -0.01em;
         }
 
         .upload-zone .hint {
-            font-size: 0.9rem;
+            font-size: 0.95rem;
+            font-weight: 500;
             color: var(--muted);
         }
 
@@ -296,37 +298,39 @@ wewe<!DOCTYPE html>
         #calcBtn {
             width: 100%;
             margin-top: var(--space-md);
-            padding: 18px 32px;
+            padding: 16px 24px;
             border: none;
             border-radius: var(--r);
-            background: var(--gold);
+            background: linear-gradient(135deg, var(--amber-dk) 0%, var(--amber) 60%, var(--amber-lt) 100%);
             color: #1A0E00;
             font-family: var(--font-display);
-            font-size: 1.1rem;
-            font-weight: 600;
-            letter-spacing: -0.02em;
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
             cursor: pointer;
-            box-shadow: 0 4px 20px rgba(212, 168, 67, 0.3);
+            box-shadow: 0 4px 24px rgba(232, 146, 42, 0.3);
             position: relative;
             overflow: hidden;
-            transition: all 0.2s ease;
+            transition: opacity 0.3s, transform 0.1s;
         }
 
         #calcBtn::after {
-            display: none;
-        }
-
-        #calcBtn:hover {
-            box-shadow: 0 6px 28px rgba(212, 168, 67, 0.4);
-            transform: translateY(-2px);
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, transparent 40%, rgba(255, 255, 255, 0.15) 100%);
+            pointer-events: none;
         }
 
         #calcBtn:active {
-            transform: translateY(1px);
+            transform: scale(0.98);
         }
 
         #calcBtn:disabled {
-            opacity: 0.5;
+            opacity: 0.45;
             cursor: not-allowed;
             box-shadow: none;
         }
@@ -419,7 +423,7 @@ wewe<!DOCTYPE html>
         .stats-row {
             display: grid;
             grid-template-columns: 1fr 1fr 1fr;
-            gap: var(--space-md);
+            gap: 12px;
             margin-bottom: var(--space-md);
         }
 
@@ -432,18 +436,17 @@ wewe<!DOCTYPE html>
         .stat-card {
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--r);
-            padding: var(--space-md) var(--space-sm);
+            border-radius: 8px;
+            padding: 14px 10px;
             text-align: center;
         }
 
         .stat-num {
             font-family: var(--font-display);
-            font-size: 1.8rem;
-            font-weight: 600;
+            font-size: 1.75rem;
+            font-weight: 700;
             display: block;
             line-height: 1.2;
-            color: var(--gold);
         }
 
         .stat-card.valid .stat-num {
@@ -460,11 +463,11 @@ wewe<!DOCTYPE html>
 
         .stat-label {
             font-family: var(--font-ui);
-            font-size: 0.8rem;
-            font-weight: 500;
+            font-size: 0.78rem;
+            font-weight: 600;
             color: var(--muted);
-            letter-spacing: 0.02em;
-            margin-top: var(--space-xs);
+            letter-spacing: 0.03em;
+            margin-top: 4px;
             display: block;
         }
 
@@ -567,7 +570,7 @@ wewe<!DOCTYPE html>
         footer {
             margin-top: var(--space-xl);
             text-align: center;
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             font-weight: 500;
             color: #4A3820;
         }
@@ -689,7 +692,7 @@ wewe<!DOCTYPE html>
 
         /* Accessibility */
         :focus-visible {
-            outline: 2px solid var(--gold);
+            outline: 2px solid var(--amber);
             outline-offset: 2px;
         }
 
@@ -1420,13 +1423,15 @@ wewe<!DOCTYPE html>
     <div class="modal-backdrop" id="modalBackdrop">
         <div class="modal-card" id="modalCard">
             <div class="modal-header">
-                <span class="modal-icon" id="modalIcon">📤</span>
-                <div class="modal-title" id="modalTitle">Submission</div>
+                <span class="modal-icon" id="modalIcon">✓</span>
+                <div class="modal-title" id="modalTitle">Submission Successful</div>
             </div>
-            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-body" id="modalBody">
+                <p>Your Japa count submission request has been successfully sent to the group record form.</p>
+            </div>
             <!-- NOTE section removed per Phase 5 requirements -->
             <div class="modal-actions">
-                <button id="modalCloseBtn">Close</button>
+                <button id="modalCloseBtn">Done</button>
             </div>
         </div>
     </div>
@@ -1469,6 +1474,7 @@ wewe<!DOCTYPE html>
         let isSubmitting = false;         // prevents repeated clicks while a submission is in flight
         let formSubmitted = false;        // guards the iframe load event (ignore initial about:blank)
         let submissionTimer = null;       // timeout for network-failure detection
+        let submissionResultShown = false;// guards against duplicate/overwriting result modals
 
         const submissionSection = document.getElementById('submissionSection');
         const groupSelect = document.getElementById('groupSelect');
@@ -1485,7 +1491,6 @@ wewe<!DOCTYPE html>
         const modalIcon = document.getElementById('modalIcon');
         const modalTitle = document.getElementById('modalTitle');
         const modalBody = document.getElementById('modalBody');
-        const modalNote = document.getElementById('modalNote');
         const modalCloseBtn = document.getElementById('modalCloseBtn');
 
         let selectedFile = null;
@@ -2358,7 +2363,9 @@ wewe<!DOCTYPE html>
         function startSubmissionTimeout() {
             clearSubmissionTimeout();
             submissionTimer = setTimeout(() => {
-                if (!isSubmitting) return;
+                submissionTimer = null;
+                if (!isSubmitting || submissionResultShown) return;
+                submissionResultShown = true;
                 isSubmitting = false;
                 formSubmitted = false;
                 submitJapaBtn.disabled = false;
@@ -2382,47 +2389,14 @@ wewe<!DOCTYPE html>
         function showSubmissionModal(state, data) {
             modalCard.className = 'modal-card';
             modalCard.classList.add('modal-state-' + state);
-            if (state === 'completed') {
-                modalIcon.textContent = '📤';
-                modalTitle.textContent = 'SUBMISSION COMPLETED';
-                modalBody.innerHTML =
-                    '<div class="modal-field">' +
-                    '<span class="label">Group</span>' +
-                    '<span class="value">' + esc(data.group) + '</span>' +
-                    '</div>' +
-                    '<div class="modal-field">' +
-                    '<span class="label">Japa Count Submitted</span>' +
-                    '<span class="value">' + formatNum(data.count) + '</span>' +
-                    '</div>' +
-                    '<div class="modal-field">' +
-                    '<span class="label">ACKNOWLEDGEMENT</span>' +
-                    '<span class="value">Your submission request has been successfully sent to the group record form.</span>' +
-                    '</div>';
-                // NOTE section removed per Phase 5 requirements
-                // modalNote.textContent = '';
-                // modalNote.style.display = 'block';
-            } else {
-                modalIcon.textContent = '⚠️';
-                modalTitle.textContent = 'Submission Failed';
-                modalBody.innerHTML =
-                    '<div class="modal-field">' +
-                    '<span class="label">Reason</span>' +
-                    '<span class="value">' + esc(data.reason) + '</span>' +
-                    '</div>' +
-                    '<div class="modal-field">' +
-                    '<span class="label">Group</span>' +
-                    '<span class="value">' + esc(data.group) + '</span>' +
-                    '</div>' +
-                    '<div class="modal-field">' +
-                    '<span class="label">Japa Count</span>' +
-                    '<span class="value">' + formatNum(data.count) + '</span>' +
-                    '</div>' +
-                    '<div class="modal-field">' +
-                    '<span class="label">Timestamp</span>' +
-                    '<span class="value">' + esc(data.timestamp) + '</span>' +
-                    '</div>';
-                // modalNote.style.display = 'none';
-            }
+            const isSuccess = state === 'success';
+            modalIcon.textContent = isSuccess ? '✓' : '⚠️';
+            modalTitle.textContent = isSuccess ? 'Submission Successful' : 'Submission Unsuccessful';
+            modalBody.innerHTML = '<p>' + (isSuccess
+                ? 'Your Japa count submission request has been successfully sent to the group record form.'
+                : "We couldn't complete your submission request. Please try again or contact your group administrator."
+            ) + '</p>';
+            modalCloseBtn.textContent = isSuccess ? 'Done' : 'Close';
             modalBackdrop.style.display = 'flex';
         }
         function hideSubmissionModal() {
@@ -2444,6 +2418,7 @@ wewe<!DOCTYPE html>
 
             isSubmitting = true;
             formSubmitted = true;
+            submissionResultShown = false;
             submitJapaBtn.disabled = true;
             updateSubmitButtonState();
             startSubmissionTimeout();
@@ -2463,14 +2438,15 @@ wewe<!DOCTYPE html>
 
         // Iframe load detector: fires when the Google Form response document finishes loading
         submissionFrame.addEventListener('load', () => {
-            if (!formSubmitted) return; // ignore the initial about:blank load
+            if (!formSubmitted || submissionResultShown) return; // ignore initial about:blank or an already-displayed result
+            submissionResultShown = true;
             formSubmitted = false;
             isSubmitting = false;
             clearSubmissionTimeout();
             submissionStatus.style.display = 'none';
             submitJapaBtn.disabled = false;
             updateSubmitButtonState();
-            showSubmissionModal('completed', {
+            showSubmissionModal('success', {
                 group: groupSelect.value || '',
                 count: currentJapaTotal ?? 0,
                 timestamp: new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
